@@ -11,23 +11,23 @@ func Completion(shell string) (string, error) {
   cur="${COMP_WORDS[COMP_CWORD]}"
   prev="${COMP_WORDS[COMP_CWORD-1]}"
   if [ "$COMP_CWORD" -eq 1 ]; then
-    COMPREPLY=($(compgen -W "doctor repo threads completion version help" -- "$cur"))
+    COMPREPLY=($(compgen -W "doctor check apply repo threads mcp-proxy completion version help" -- "$cur"))
     return 0
   fi
   case "$prev" in
-    --home|--skills-dir|--memory-dir|--bin-dir|--root|--db)
+    --home|--skills-dir|--memory-dir|--bin-dir|--root|--db|--manifest)
       COMPREPLY=($(compgen -f -- "$cur")); return 0 ;;
     completion)
       COMPREPLY=($(compgen -W "bash zsh fish" -- "$cur")); return 0 ;;
   esac
-  COMPREPLY=($(compgen -W "--json --strict --fix --root --home --skills-dir --memory-dir --bin-dir --db --days --help" -- "$cur"))
+  COMPREPLY=($(compgen -W "--json --strict --fix --root --home --skills-dir --memory-dir --bin-dir --db --days --manifest --dry-run --help" -- "$cur"))
 }
 complete -F _agentsync agentsync
 `, nil
 	case "zsh":
 		return `#compdef agentsync
 _agentsync() {
-  local -a cmds=(doctor repo threads completion version help)
+  local -a cmds=(doctor check apply repo threads mcp-proxy completion version help)
   if (( CURRENT == 2 )); then
     _describe 'command' cmds
     return
@@ -42,12 +42,16 @@ _agentsync() {
     '--memory-dir[memory directory override]:dir:_files -/' \
     '--bin-dir[local bin directory override]:dir:_files -/' \
     '--db[T3 Code sqlite path]:file:_files' \
+    '--manifest[harness manifest]:file:_files' \
+    '--dry-run[preview apply]' \
     '--days[stale threshold days]:days:'
 }
 _agentsync "$@"
 `, nil
 	case "fish":
-		return `complete -c agentsync -n '__fish_use_subcommand' -a 'doctor repo threads completion version help'
+		return `complete -c agentsync -n '__fish_use_subcommand' -a 'doctor check apply repo threads mcp-proxy completion version help'
+complete -c agentsync -l manifest -r -F -d 'harness manifest'
+complete -c agentsync -l dry-run -d 'preview apply'
 complete -c agentsync -l json -d 'structured JSON output'
 complete -c agentsync -l strict -d 'treat warnings as exit 1'
 complete -c agentsync -l fix -d 'apply safe repo fixes'

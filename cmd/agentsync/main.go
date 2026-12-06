@@ -18,6 +18,8 @@ const usage = `agentsync — agent harness, skill, memory, and repo hygiene CLI
 Usage:
   agentsync doctor     [--json] [--strict] [--home DIR] [--skills-dir DIR]
                        [--memory-dir DIR] [--bin-dir DIR]
+  agentsync check      [--manifest PATH] [--json] [--strict]
+  agentsync apply      [--manifest PATH] [--dry-run] [--json]
   agentsync repo       [--root DIR] [--fix] [--json]
   agentsync threads    [--db PATH] [--days N] [--stall-minutes N] [--watch D] [--json]
   agentsync mcp-proxy  --upstream URL --allow TOOL[,TOOL...]
@@ -71,6 +73,10 @@ func run(args []string) int {
 		return 0
 	case "doctor":
 		return cmdDoctor(args[1:])
+	case "check":
+		return cmdCheck(args[1:])
+	case "apply":
+		return cmdApply(args[1:])
 	case "repo":
 		return cmdRepo(args[1:])
 	case "threads":
@@ -113,6 +119,38 @@ func cmdDoctor(args []string) int {
 		return 5
 	}
 	return rep.Summary.ExitCode(opts.Strict)
+}
+
+func cmdCheck(args []string) int {
+	fs := flag.NewFlagSet("check", flag.ContinueOnError)
+	manifest := fs.String("manifest", "", "harness manifest path (default ~/.config/tdvorak/harness.yml)")
+	strict := fs.Bool("strict", false, "exit 1 when warnings exist")
+	asJSON := fs.Bool("json", false, "structured JSON output")
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
+	}
+	rep := internal.RunManifestCheck(*manifest)
+	if err := internal.WriteReport(os.Stdout, rep, *asJSON); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 5
+	}
+	return rep.Summary.ExitCode(*strict)
+}
+
+func cmdApply(args []string) int {
+	fs := flag.NewFlagSet("apply", flag.ContinueOnError)
+	manifest := fs.String("manifest", "", "harness manifest path (default ~/.config/tdvorak/harness.yml)")
+	dryRun := fs.Bool("dry-run", false, "show canonical skill links without creating them")
+	asJSON := fs.Bool("json", false, "structured JSON output")
+	if code, ok := parseFlags(fs, args); !ok {
+		return code
+	}
+	rep := internal.ApplyManifest(*manifest, *dryRun)
+	if err := internal.WriteReport(os.Stdout, rep, *asJSON); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		return 5
+	}
+	return rep.Summary.ExitCode(false)
 }
 
 func cmdRepo(args []string) int {
