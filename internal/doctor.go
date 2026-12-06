@@ -26,7 +26,8 @@ type DoctorOpts struct {
 var (
 	wikiLinkRe = regexp.MustCompile(`\[\[([a-zA-Z0-9_./-]+?)\]\]`)
 	// Split literal prefixes so scanners do not false-positive on the regex source.
-	rawSecretRe = regexp.MustCompile(`(` + `sk-ant-` + `|` + `sk-proj-` + `|` + `ghp_` + `|` + `sntrys_` + `|` + `rly_` + `)[A-Za-z0-9_-]{20,}`)
+	rawSecretRe        = regexp.MustCompile(`(` + `sk-ant-` + `|` + `sk-proj-` + `|` + `ghp_` + `|` + `github_pat_` + `|` + `sntrys_` + `|` + `rly_` + `|` + `napi_` + `)[A-Za-z0-9_-]{20,}`)
+	secretAssignmentRe = regexp.MustCompile(`(?i)(authorization|api[_-]?key|access[_-]?token|secret|password)["']?\s*[:=]\s*["']?(?:bearer\s+)?[A-Za-z0-9_.-]{20,}`)
 )
 
 // RunDoctor executes harness, skill, memory, and local binary audits.
@@ -75,6 +76,20 @@ func configRootFor(home string) string {
 	return filepath.Join(home, ".config")
 }
 
+func secretScanHit(raw []byte) bool {
+	return rawSecretRe.Match(raw) || secretAssignmentRe.Match(raw)
+}
+
+func secretFinding(scope, check, path string) Finding {
+	status := SeverityWarn
+	message := "plaintext credential-like value in user-private config (prefer env reference or token file)"
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm()&0077 != 0 {
+		status = SeverityFail
+		message = "credential-like value in group/world-readable config (chmod 600 and prefer env reference or token file)"
+	}
+	return Finding{Scope: scope, Check: check, Status: status, Path: path, Message: message}
+}
+
 func checkHarnesses(home, pathEnv string) []Finding {
 	if home == "" {
 		return []Finding{{Scope: "harness", Check: "home", Status: SeveritySkip, Message: "home directory unresolved"}}
@@ -89,6 +104,7 @@ func checkHarnesses(home, pathEnv string) []Finding {
 		{"codex.hooks", filepath.Join(home, ".codex", "hooks.json")},
 		{"gemini.settings", filepath.Join(home, ".gemini", "settings.json")},
 		{"opencode.config", filepath.Join(cfgRoot, "opencode", "opencode.json")},
+		{"devin.mcp", filepath.Join(cfgRoot, "devin", "mcp_config.json")},
 		{"t3.settings", filepath.Join(home, ".t3", "userdata", "settings.json")},
 	}
 	var out []Finding
@@ -107,8 +123,8 @@ func checkHarnesses(home, pathEnv string) []Finding {
 			out = append(out, Finding{Scope: "harness", Check: jf.name, Status: SeverityFail, Path: jf.path, Message: fmt.Sprintf("invalid JSON: %v", err)})
 			continue
 		}
-		if rawSecretRe.Match(raw) {
-			out = append(out, Finding{Scope: "harness", Check: jf.name + ".secrets", Status: SeverityFail, Path: jf.path, Message: "possible raw credential in harness config (use env reference or token file)"})
+		if secretScanHit(raw) {
+			out = append(out, secretFinding("harness", jf.name+".secrets", jf.path))
 		} else {
 			out = append(out, Finding{Scope: "harness", Check: jf.name, Status: SeverityOK, Path: jf.path, Message: "valid JSON"})
 		}
@@ -124,8 +140,8 @@ func checkHarnesses(home, pathEnv string) []Finding {
 		}
 	} else if len(bytes.TrimSpace(raw)) == 0 {
 		out = append(out, Finding{Scope: "harness", Check: "codex.config", Status: SeverityWarn, Path: codexToml, Message: "empty config.toml"})
-	} else if rawSecretRe.Match(raw) {
-		out = append(out, Finding{Scope: "harness", Check: "codex.config.secrets", Status: SeverityFail, Path: codexToml, Message: "possible raw credential in codex config.toml"})
+	} else if secretScanHit(raw) {
+		out = append(out, secretFinding("harness", "codex.config.secrets", codexToml))
 	} else {
 		out = append(out, Finding{Scope: "harness", Check: "codex.config", Status: SeverityOK, Path: codexToml, Message: "present and clean"})
 	}
