@@ -1,0 +1,8 @@
+# Binaries & build artifacts
+agentsync
+*.exe
+*.test
+*.out
+.cache/
+dist/
+.env
