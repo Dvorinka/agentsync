@@ -4,11 +4,12 @@
 
 ## Architecture
 
-- `cmd/agentsync/main.go` — subcommand routing (`doctor`, `repo`, `threads`, `completion`, `version`) and exit code handling.
+- `cmd/agentsync/main.go` — subcommand routing (`doctor`, `repo`, `threads`, `mcp-proxy`, `completion`, `version`) and exit code handling.
 - `internal/types.go` — shared severity, check result, and report structs.
 - `internal/doctor.go` — checks for harness configs/hooks/MCPs, skill frontmatter/symlinks/size budgets, markdown memory indexes/links, and local bin shadowing.
 - `internal/repo.go` — repository hygiene checks (`AGENTS.md`, `CLAUDE.md` shim, Renovate/Dependabot, `.gitignore`, CI workflows) and `--fix`.
-- `internal/threads.go` — read-only T3 Code state SQLite summary (`statev2.sqlite` / `state.sqlite`).
+- `internal/threads.go` — read-only T3 Code state SQLite summary and watchdog classifications (`statev2.sqlite` / `state.sqlite`).
+- `internal/mcpproxy.go` — stdio-to-Streamable-HTTP MCP allowlist proxy.
 - `internal/output.go` — human and `--json` output renderers.
 - `internal/completion.go` — bash/zsh/fish completion scripts.
 

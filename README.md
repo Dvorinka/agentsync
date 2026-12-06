@@ -44,9 +44,28 @@ Checks:
 - `renovate.json` / `.github/renovate.json` JSON validity vs stale `.github/dependabot.yml` (`--fix` writes a minimal `renovate.json` with 7-day `minimumReleaseAge` if no dependency updater is configured).
 - `.github/workflows/*.yml` presence.
 
-### `agentsync threads [--db PATH] [--days N] [--json]`
+### `agentsync threads [--db PATH] [--days N] [--stall-minutes N] [--watch D] [--json]`
 
-Inspects T3 Code's SQLite projection store (`~/.t3/userdata/statev2.sqlite` or `state.sqlite`, read-only via `sqlite3`) and reports active, archived, and stale threads (>N days, default `14`), plus database size and per-provider active counts. Gracefully skips when the database or `sqlite3` is absent.
+Inspects T3 Code's SQLite projection store (`~/.t3/userdata/statev2.sqlite` or `state.sqlite`, read-only via `sqlite3`) and reports active, archived, and stale threads (>N days, default `14`), plus database size and per-provider active counts. It also acts as a lightweight session watchdog for:
+
+- active runs with no recorded event activity past `--stall-minutes` (default `30`),
+- active low-item subagents past the same threshold,
+- threads whose latest two non-queued runs failed consecutively,
+- latest runs whose failure mentions provider quota or usage limits.
+
+The output intentionally carries IDs, counts, timestamps, and classifications only — never message or event payload text. `--watch 5m` repeats the read-only inspection for scheduler/systemd use. Gracefully skips when the database or `sqlite3` is absent.
+
+### `agentsync mcp-proxy --upstream URL --allow TOOL[,TOOL...]`
+
+A small stdio-to-Streamable-HTTP MCP profile proxy. It exposes only the allowlisted tools in `tools/list` and locally rejects `tools/call` for anything else, preventing large admin tool catalogs (such as full database-provisioning catalogs) from entering the harness context. It forwards MCP initialize/session/protocol headers, supports upstream SSE or JSON responses, and closes the upstream session when stdio ends.
+
+For Neon-style use, keep the smallest profile explicit, for example:
+
+```bash
+agentsync mcp-proxy   --upstream https://mcp.neon.tech/mcp   --allow run_sql,describe_table_schema,list_projects,get_connection_string   --header-env Authorization=NEON_MCP_AUTHORIZATION
+```
+
+`--header-env KEY=ENVVAR` and `--header-file KEY=PATH` are repeatable. Prefer them over placing bearer values directly in shell command lines. No upstream response body or credential value is copied into local proxy errors.
 
 ### `agentsync completion <bash|zsh|fish>` & `agentsync version`
 

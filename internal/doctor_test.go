@@ -136,3 +136,30 @@ func TestRunDoctorDetectsBreakage(t *testing.T) {
 		}
 	}
 }
+
+func TestSecretScanHitAndPermissionSeverity(t *testing.T) {
+	raw := []byte("[mcp_servers.Neon.http_headers]\nAuthorization = \"Bearer napi_abcdefghijklmnopqrstuvwxyz1234567890\"\n")
+	if !secretScanHit(raw) {
+		t.Fatal("authorization bearer assignment not detected")
+	}
+
+	private := filepath.Join(t.TempDir(), "private.toml")
+	if err := os.WriteFile(private, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := secretFinding("harness", "test", private); got.Status != SeverityWarn {
+		t.Fatalf("private plaintext secret should warn, got %+v", got)
+	}
+
+	shared := filepath.Join(t.TempDir(), "shared.toml")
+	if err := os.WriteFile(shared, raw, 0644); err != nil {
+		t.Fatal(err)
+	}
+	got := secretFinding("harness", "test", shared)
+	if got.Status != SeverityFail {
+		t.Fatalf("group/world-readable secret should fail, got %+v", got)
+	}
+	if strings.Contains(got.Message, "napi_") || strings.Contains(got.Message, "abcdefghijklmnopqrstuvwxyz") {
+		t.Fatalf("secret value leaked into finding message: %q", got.Message)
+	}
+}

@@ -23,5 +23,9 @@ jobs:
         run: go vet ./...
       - name: build
         run: go build ./...
+      - name: version stamping smoke
+        run: |
+          go build -ldflags "-X main.version=ci-test" -o "$RUNNER_TEMP/agentsync" ./cmd/agentsync
+          test "$("$RUNNER_TEMP/agentsync" version)" = "agentsync ci-test"
       - name: test
         run: go test -race ./...
